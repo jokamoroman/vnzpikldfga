@@ -1,0 +1,42 @@
+name: AIBTC Miner
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+jobs:
+  mine:
+    name: Worker ${{ matrix.worker }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+
+    strategy:
+      fail-fast: false
+      matrix:
+        worker: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Rust binary
+        id: cache-binary
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/aibtc-rust
+          key: aibtc-rust-${{ hashFiles('src/**', 'Cargo.toml', 'Cargo.lock') }}
+
+      - name: Install Rust
+        if: steps.cache-binary.outputs.cache-hit != 'true'
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build
+        if: steps.cache-binary.outputs.cache-hit != 'true'
+        run: |
+          cargo build --release
+          cp target/release/aibtc-rust ~/.cargo/bin/aibtc-rust
+
+      - name: Mine - Worker ${{ matrix.worker }}
+        env:
+          WALLETS: ${{ secrets.WALLETS }}
+        run: ~/.cargo/bin/aibtc-rust "$WALLETS" ${{ matrix.worker }}
